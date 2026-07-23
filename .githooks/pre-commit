@@ -1,0 +1,38 @@
+#!/usr/bin/env bash
+#
+# Keep README.md per-section paper counts in sync on every commit.
+#
+# Runs scripts/sync_counts.py; if it rewrites README.md, the corrected file is
+# re-staged so the commit always ships accurate counts. Only acts when README.md
+# is part of the commit, so unrelated commits are untouched.
+#
+# Enable once per clone:  git config core.hooksPath .githooks
+set -euo pipefail
+
+repo_root="$(git rev-parse --show-toplevel)"
+cd "$repo_root"
+
+# Nothing to do unless README.md is staged in this commit.
+if ! git diff --cached --name-only | grep -qx "README.md"; then
+    exit 0
+fi
+
+# Prefer python3, fall back to python.
+if command -v python3 >/dev/null 2>&1; then
+    PY=python3
+elif command -v python >/dev/null 2>&1; then
+    PY=python
+else
+    echo "pre-commit: python not found; skipping count sync." >&2
+    exit 0
+fi
+
+"$PY" scripts/sync_counts.py
+
+# If the script changed README.md, re-stage it so the fix is in the commit.
+if ! git diff --quiet -- README.md; then
+    git add README.md
+    echo "pre-commit: README.md paper counts updated and re-staged."
+fi
+
+exit 0
